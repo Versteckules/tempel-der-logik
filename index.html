@@ -1,0 +1,434 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Jäger der verlorenen Koordinaten</title>
+    <style>
+        /* Helles, sonnenlichttaugliches Design (Sandstein, Pergament) */
+        :root { 
+            --stone-bg: #d4c5ab; 
+            --stone-dark: #b5a382; 
+            --text-color: #3e2723; 
+            --gold: #d4af37; 
+            --danger: #b30000;
+        }
+        
+        body { 
+            background: linear-gradient(135deg, #e6d8b8 0%, #c2b08d 100%); 
+            font-family: 'Palatino Linotype', 'Book Antiqua', Palatino, serif; 
+            display: flex; flex-direction: column; align-items: center; justify-content: center; 
+            min-height: 100vh; margin: 0; padding: 10px; color: var(--text-color); 
+            user-select: none; box-sizing: border-box; overflow-x: hidden; 
+        }
+
+        /* --- ZENTRALES BOOT LOGO (Breit & lesbar) --- */
+        .boot-logo {
+            width: 240px; 
+            height: auto;
+            margin-bottom: 20px; 
+            border-radius: 15px; 
+            box-shadow: 0 10px 20px rgba(0,0,0,0.4);
+            border: 4px solid var(--text-color);
+            background: #fff; 
+        }
+
+        h2 { text-transform: uppercase; letter-spacing: 2px; text-shadow: 1px 1px 0 rgba(255,255,255,0.5); border-bottom: 2px solid var(--text-color); padding-bottom: 5px; text-align: center;}
+        
+        .screen { display: none; width: 100%; justify-content: center; flex-direction: column; align-items: center; }
+        .screen.active { display: flex; }
+        .game-area { display: flex; flex-wrap: wrap; gap: 20px; justify-content: center; align-items: flex-start; max-width: 900px; }
+        
+        .stone-panel { 
+            background: var(--stone-bg); border-radius: 10px; padding: 20px; 
+            box-shadow: 10px 10px 20px rgba(0,0,0,0.2), -10px -10px 20px rgba(255,255,255,0.4), inset 0 0 10px rgba(0,0,0,0.1); 
+            display: flex; flex-direction: column; align-items: center; border: 2px solid var(--stone-dark); 
+            width: 340px; box-sizing: border-box; position: relative; 
+        }
+
+        .btn { 
+            background: linear-gradient(145deg, #b09068, #8c6b4a); color: #fff; 
+            border: 2px solid #5a3c22; border-radius: 8px; padding: 15px; font-size: 16px; font-weight: bold; 
+            box-shadow: 4px 4px 8px rgba(0,0,0,0.3); cursor: pointer; text-align: center; width: 100%; text-shadow: 1px 1px 2px #000;
+        }
+        .btn:active { box-shadow: inset 4px 4px 8px rgba(0,0,0,0.5); transform: translateY(2px); }
+        .btn-reset { background: linear-gradient(145deg, #a03030, #801010); }
+
+        .note-paper { 
+            background: #fdf5e6; color: #2b1b17; padding: 20px; width: 260px; 
+            box-shadow: 5px 5px 15px rgba(0,0,0,0.3); font-family: 'Georgia', serif; font-style: italic; 
+            border-radius: 2px 10px 3px 15px; border-left: 5px solid #c2b08d; position: relative; font-size: 14px; line-height: 1.5;
+        }
+
+        .feedback-text { height: 20px; color: var(--danger); font-weight: bold; margin-bottom: 10px; text-align: center; width: 100%;}
+
+        /* L1: 9er Grid */
+        .symbol-grid-3x3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; width: 100%; margin-bottom: 20px; }
+        .symbol-btn { font-size: 30px; padding: 15px 0; background: var(--stone-dark); border: 2px solid var(--text-color); border-radius: 8px; cursor: pointer; box-shadow: 3px 3px 6px rgba(0,0,0,0.3); }
+        .symbol-btn.pressed { background: #8c6b4a; box-shadow: inset 3px 3px 6px rgba(0,0,0,0.6); opacity: 0.7; pointer-events: none;}
+
+        /* L2: Handel (Gleichungen) */
+        .trade-row { display: flex; justify-content: space-between; align-items: center; width: 100%; margin-bottom: 15px; background: rgba(255,255,255,0.4); padding: 5px 10px; border-radius: 5px; border: 1px solid var(--stone-dark); box-sizing: border-box;}
+        .trade-label { font-size: 20px; font-weight: bold; display: flex; align-items: center; gap: 10px;}
+        .trade-controls { display: flex; align-items: center; gap: 10px;}
+        .trade-val { font-size: 24px; font-weight: bold; width: 30px; text-align: center; background: #fff; border-radius: 5px; border: 1px solid var(--text-color);}
+        .trade-btn { width: 35px; height: 35px; font-size: 20px; font-weight: bold; background: var(--stone-dark); border: 1px solid var(--text-color); border-radius: 5px; cursor: pointer; }
+
+        /* L3: Magisches Quadrat */
+        .magic-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; width: 100%; margin-bottom: 20px; }
+        .magic-cell { background: #fff; color: var(--text-color); border: 2px solid var(--text-color); font-size: 28px; font-weight: bold; text-align: center; padding: 15px 0; border-radius: 5px; cursor: pointer; user-select: none; box-shadow: 2px 2px 5px rgba(0,0,0,0.2); }
+        .magic-cell.fixed { background: #8c6b4a; color: #fff; pointer-events: none; text-shadow: 1px 1px 2px #000; box-shadow: inset 2px 2px 5px rgba(0,0,0,0.4);}
+
+        /* L4: Zahnräder */
+        .gear-container { display: flex; flex-direction: column; align-items: center; gap: 15px; width: 100%; margin-bottom: 20px;}
+        .gear-input-row { display: flex; align-items: center; gap: 10px; }
+        .gear-label { font-weight: bold; font-size: 18px; }
+        .dir-btn { padding: 10px; font-size: 16px; font-weight: bold; background: #fff; border: 2px solid var(--text-color); border-radius: 5px; cursor: pointer; width: 100%;}
+        .dir-btn.cw { background: var(--gold); color: #000; }
+        .dir-btn.ccw { background: #607d8b; color: #fff; }
+
+        /* L5: Siegel */
+        .cryptex-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; width: 100%; margin-bottom: 20px; }
+        .cryptex-dial { background: #fff; color: var(--text-color); border: 2px solid var(--text-color); font-size: 24px; font-weight: bold; text-align: center; padding: 15px 0; border-radius: 5px; cursor: pointer; user-select: none; box-shadow: 2px 2px 5px rgba(0,0,0,0.2);}
+    </style>
+</head>
+<body>
+
+    <!-- BOOT SCREEN -->
+    <div id="boot-screen" class="screen active" onclick="initSystem()">
+        <img src="avatar.png" class="boot-logo" alt="Logo" onerror="this.style.display='none'">
+        <h1 style="color: var(--text-color); font-size: 32px; text-align:center;">DIE PRÜFUNGEN<br>DES VERSTECKULES</h1>
+        <p style="color: #5a3c22; font-size: 16px; font-weight: bold; animation: pulse 1.5s infinite;">[ ZUM STARTEN TIPPEN ]</p>
+    </div>
+
+    <!-- LEVEL 1: Reihenfolge -->
+    <div id="level-1" class="screen">
+        <h2>I. Der Pfad</h2>
+        <div class="game-area">
+            <div class="stone-panel">
+                <div class="feedback-text" id="fb-1">Finde die 5 Symbole</div>
+                <div class="symbol-grid-3x3" id="l1-grid">
+                    <button class="symbol-btn" onclick="l1_press('☀️', this)">☀️</button>
+                    <button class="symbol-btn" onclick="l1_press('🔥', this)">🔥</button>
+                    <button class="symbol-btn" onclick="l1_press('👁️', this)">👁️</button>
+                    
+                    <button class="symbol-btn" onclick="l1_press('🐍', this)">🐍</button>
+                    <button class="symbol-btn" onclick="l1_press('🪨', this)">🪨</button>
+                    <button class="symbol-btn" onclick="l1_press('🌙', this)">🌙</button>
+                    
+                    <button class="symbol-btn" onclick="l1_press('💧', this)">💧</button>
+                    <button class="symbol-btn" onclick="l1_press('☠️', this)">☠️</button>
+                    <button class="symbol-btn" onclick="l1_press('🌪️', this)">🌪️</button>
+                </div>
+                <button class="btn btn-reset" onclick="l1_reset()">Tafel säubern</button>
+            </div>
+            <div class="note-paper" style="transform: rotate(2deg);">
+                <strong>Versteckules' Notiz:</strong><br><br>
+                "Der Pfad beginnt, wo das Feuer den Stein berührt. Das Wasser weicht dem Wind aus, der als letztes weht. Dazwischen liegt das Auge, das alles sieht, exakt in der Mitte der Reise."
+            </div>
+        </div>
+    </div>
+
+    <!-- LEVEL 2: Der Handel (Gleichungen) -->
+    <div id="level-2" class="screen">
+        <h2>II. Der Handel</h2>
+        <div class="game-area">
+            <div class="stone-panel">
+                <div class="feedback-text" id="fb-2">Werte in Goldmünzen</div>
+                
+                <div class="trade-row">
+                    <div class="trade-label">🔴 Rubin</div>
+                    <div class="trade-controls">
+                        <button class="trade-btn" onclick="l2_change('r', -1)">-</button>
+                        <div class="trade-val" id="val-r">0</div>
+                        <button class="trade-btn" onclick="l2_change('r', 1)">+</button>
+                    </div>
+                </div>
+                
+                <div class="trade-row">
+                    <div class="trade-label">🔵 Saphir</div>
+                    <div class="trade-controls">
+                        <button class="trade-btn" onclick="l2_change('s', -1)">-</button>
+                        <div class="trade-val" id="val-s">0</div>
+                        <button class="trade-btn" onclick="l2_change('s', 1)">+</button>
+                    </div>
+                </div>
+
+                <div class="trade-row">
+                    <div class="trade-label">🟢 Smaragd</div>
+                    <div class="trade-controls">
+                        <button class="trade-btn" onclick="l2_change('e', -1)">-</button>
+                        <div class="trade-val" id="val-e">0</div>
+                        <button class="trade-btn" onclick="l2_change('e', 1)">+</button>
+                    </div>
+                </div>
+
+                <button class="btn" style="background:#4CAF50;" onclick="l2_check()">Bewerten</button>
+            </div>
+            <div class="note-paper" style="transform: rotate(-1deg); font-size: 13px;">
+                <strong>Versteckules' Notiz:</strong><br><br>
+                "Ein Saphir ist so viel wert wie exakt drei Smaragde. Zwei Rubine haben zusammen exakt denselben Wert wie ein Saphir und ein Smaragd kombiniert. Ein Smaragd entspricht genau 2 Goldmünzen. Gib den Wert für jeden der drei Steine ein."
+            </div>
+        </div>
+    </div>
+
+    <!-- LEVEL 3: Magisches Quadrat (Kombinatorik) -->
+    <div id="level-3" class="screen">
+        <h2>III. Das Quadrat</h2>
+        <div class="game-area">
+            <div class="stone-panel">
+                <div class="feedback-text" id="fb-3">Finde das Gleichgewicht</div>
+                <div class="magic-grid">
+                    <div class="magic-cell fixed">8</div>
+                    <div class="magic-cell" onclick="l3_up(1)" id="m-1">1</div>
+                    <div class="magic-cell" onclick="l3_up(2)" id="m-2">1</div>
+                    
+                    <div class="magic-cell" onclick="l3_up(3)" id="m-3">1</div>
+                    <div class="magic-cell fixed">5</div>
+                    <div class="magic-cell" onclick="l3_up(5)" id="m-5">1</div>
+                    
+                    <div class="magic-cell" onclick="l3_up(6)" id="m-6">1</div>
+                    <div class="magic-cell" onclick="l3_up(7)" id="m-7">1</div>
+                    <div class="magic-cell fixed">2</div>
+                </div>
+                <button class="btn" style="background:#4CAF50;" onclick="l3_check()">Prüfen</button>
+            </div>
+            <div class="note-paper" style="transform: rotate(3deg); font-size: 13px;">
+                <strong>Versteckules' Notiz:</strong><br><br>
+                "Die Götter verlangen absolutes Gleichgewicht. Jede waagerechte Reihe, jede senkrechte Spalte und beide Diagonalen müssen exakt die Summe <b>15</b> ergeben. Keine Ziffer von 1 bis 9 darf im gesamten Raster doppelt vorkommen!"
+            </div>
+        </div>
+    </div>
+
+    <!-- LEVEL 4: Zahnräder (Physik/Logik) -->
+    <div id="level-4" class="screen">
+        <h2>IV. Die Mechanik</h2>
+        <div class="game-area">
+            <div class="stone-panel">
+                <div class="feedback-text" id="fb-4">Ergebnis für Rad C</div>
+                <div class="gear-container">
+                    <div class="gear-input-row">
+                        <span class="gear-label">Umdrehungen:</span>
+                        <div class="cryptex-dial" style="width: 40px; padding: 5px 0;" onclick="l4_num_up(0)" id="g-num-0">0</div>
+                        <div class="cryptex-dial" style="width: 40px; padding: 5px 0;" onclick="l4_num_up(1)" id="g-num-1">0</div>
+                    </div>
+                    <div style="width: 100%;">
+                        <span class="gear-label">Richtung:</span>
+                        <button class="dir-btn cw" id="g-dir-btn" onclick="l4_toggle_dir()">↻ Uhrzeigersinn</button>
+                    </div>
+                </div>
+                <button class="btn" style="background:#4CAF50;" onclick="l4_check()">Zahnrad aktivieren</button>
+            </div>
+            <div class="note-paper" style="transform: rotate(-2deg); font-size: 13px;">
+                <strong>Versteckules' Notiz:</strong><br><br>
+                "Drei Zahnräder treiben das Tor an. Rad A hat 15 Zähne, Rad B hat 10 Zähne, Rad C hat 30 Zähne. A ist direkt mit B verzahnt. B ist direkt mit C verzahnt.<br><br>Wenn sich Rad A exakt <b>14 Mal im Uhrzeigersinn</b> dreht, wie oft und in welche Richtung dreht sich dann Rad C?"
+            </div>
+        </div>
+    </div>
+
+    <!-- LEVEL 5: 5-Stelliger Code (Deduktion) -->
+    <div id="level-5" class="screen">
+        <h2>V. Das Letzte Siegel</h2>
+        <div class="game-area">
+            <div class="stone-panel">
+                <div class="feedback-text" id="fb-5">Entschlüssele den Code</div>
+                <div class="cryptex-grid">
+                    <div class="cryptex-dial" onclick="l5_up(0)" id="d-0">0</div>
+                    <div class="cryptex-dial" onclick="l5_up(1)" id="d-1">0</div>
+                    <div class="cryptex-dial" onclick="l5_up(2)" id="d-2">0</div>
+                    <div class="cryptex-dial" onclick="l5_up(3)" id="d-3">0</div>
+                    <div class="cryptex-dial" onclick="l5_up(4)" id="d-4">0</div>
+                </div>
+                <button class="btn" style="background:#4CAF50;" onclick="l5_check()">Siegel brechen</button>
+            </div>
+            <div class="note-paper" style="width: 280px; transform: rotate(1deg); font-size: 13px;">
+                <strong>Versteckules' Notiz:</strong><br><br>
+                "Letztes Rätsel:<br>
+                1. Keine Ziffer im Code kommt doppelt vor.<br>
+                2. Die 2. Ziffer ist exakt doppelt so groß wie die 1. Ziffer.<br>
+                3. Die 5. Ziffer ist die Summe aus der 1. und 2. Ziffer.<br>
+                4. Die 4. Ziffer ist eine Primzahl größer als 5.<br>
+                5. Die Quersumme aller fünf Ziffern ergibt exakt 25.<br>
+                <i>Denke logisch, es gibt nur eine einzige Lösung!</i>"
+            </div>
+        </div>
+    </div>
+
+    <!-- FINAL SCREEN -->
+    <div id="final-screen" class="screen">
+        <h1 style="color:var(--text-color); font-size: 36px; text-align:center;">TEMPEL<br>GEÖFFNET</h1>
+        <img src="avatar.png" class="boot-logo" style="width:160px; margin-bottom:20px;" alt="Logo" onerror="this.style.display='none'">
+        <div style="color:#8b0000; font-size:20px; font-weight:bold; background:rgba(255,255,255,0.7); padding:15px; border-radius:10px; border:2px dashed var(--text-color); text-align: center; max-width: 90%;" id="final-coords"></div>
+        <p style="margin-top:20px; font-weight:bold; text-align:center;">Respekt! Du bist ein wahrer Meister der Logik.</p>
+    </div>
+
+    <script>
+        // Zielkoordinaten für N50° 18.2653 E011°57.6397
+        const SEC_FIN = "TiA1MF4gMTguMjY1MyBFIDAxMV4gNTcuNjM5Nw==";
+        let audioCtx;
+
+        function initSystem(){ 
+            if(!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)(); 
+            switchLevel('boot-screen', 'level-1'); 
+        }
+
+        function playTone(f, t, d){ 
+            if(!audioCtx) return; 
+            let o = audioCtx.createOscillator(); 
+            let g = audioCtx.createGain(); 
+            o.type = t; o.frequency.value = f; 
+            o.connect(g); g.connect(audioCtx.destination); 
+            o.start(); 
+            g.gain.exponentialRampToValueAtTime(0.00001, audioCtx.currentTime + d); 
+            o.stop(audioCtx.currentTime + d); 
+        }
+        const sndClick = () => playTone(300, 'triangle', 0.1); 
+        const sndSuccess = () => playTone(800, 'sine', 0.3); 
+        const sndError = () => playTone(150, 'sawtooth', 0.4); 
+
+        function switchLevel(hideId, showId){ 
+            document.getElementById(hideId).classList.remove('active'); 
+            document.getElementById(showId).classList.add('active'); 
+        }
+        function errText(id, text) {
+            let el = document.getElementById(id);
+            el.innerText = text;
+            setTimeout(() => el.innerText = '', 2500);
+        }
+
+        /* --- LEVEL 1: Pfad --- */
+        let l1_seq = [];
+        const l1_target = "🔥,🪨,👁️,💧,🌪️";
+        function l1_press(sym, btn) {
+            if(l1_seq.length < 5 && !btn.classList.contains('pressed')) {
+                l1_seq.push(sym);
+                btn.classList.add('pressed');
+                sndClick();
+                document.getElementById('fb-1').innerText = l1_seq.join(" ");
+                if(l1_seq.length === 5) {
+                    if(l1_seq.join(",") === l1_target) {
+                        sndSuccess();
+                        document.getElementById('fb-1').style.color = "green";
+                        setTimeout(() => switchLevel('level-1', 'level-2'), 1000);
+                    } else {
+                        sndError();
+                        errText('fb-1', "Der Pfad ist falsch!");
+                        setTimeout(l1_reset, 1000);
+                    }
+                }
+            }
+        }
+        function l1_reset() { 
+            l1_seq = []; 
+            document.getElementById('fb-1').innerText = "Finde die 5 Symbole"; 
+            document.getElementById('fb-1').style.color = "var(--danger)";
+            document.querySelectorAll('.symbol-btn').forEach(b => b.classList.remove('pressed'));
+        }
+
+        /* --- LEVEL 2: Der Handel --- */
+        let l2_vals = { r: 0, s: 0, e: 0 };
+        function l2_change(type, amt) {
+            sndClick();
+            l2_vals[type] += amt;
+            if(l2_vals[type] < 0) l2_vals[type] = 9;
+            if(l2_vals[type] > 9) l2_vals[type] = 0;
+            document.getElementById('val-'+type).innerText = l2_vals[type];
+        }
+        function l2_check() {
+            if(l2_vals.r === 4 && l2_vals.s === 6 && l2_vals.e === 2) {
+                sndSuccess();
+                switchLevel('level-2', 'level-3');
+            } else {
+                sndError();
+                errText('fb-2', "Die Götter lehnen das Angebot ab.");
+            }
+        }
+
+        /* --- LEVEL 3: Magisches Quadrat --- */
+        let l3_vals = [8, 1, 1, 1, 5, 1, 1, 1, 2];
+        function l3_up(idx) {
+            sndClick();
+            l3_vals[idx]++;
+            if(l3_vals[idx] > 9) l3_vals[idx] = 1;
+            document.getElementById('m-'+idx).innerText = l3_vals[idx];
+        }
+        function l3_check() {
+            let v = l3_vals;
+            let unique = new Set(v);
+            if(unique.size !== 9) {
+                sndError();
+                errText('fb-3', "Fehler: Ziffern dürfen sich nicht wiederholen!");
+                return;
+            }
+            let r1 = v[0]+v[1]+v[2] === 15;
+            let r2 = v[3]+v[4]+v[5] === 15;
+            let r3 = v[6]+v[7]+v[8] === 15;
+            let c1 = v[0]+v[3]+v[6] === 15;
+            let c2 = v[1]+v[4]+v[7] === 15;
+            let c3 = v[2]+v[5]+v[8] === 15;
+            let d1 = v[0]+v[4]+v[8] === 15;
+            let d2 = v[2]+v[4]+v[6] === 15;
+
+            if(r1 && r2 && r3 && c1 && c2 && c3 && d1 && d2) {
+                sndSuccess();
+                switchLevel('level-3', 'level-4');
+            } else {
+                sndError();
+                errText('fb-3', "Die Summen stimmen nicht.");
+            }
+        }
+
+        /* --- LEVEL 4: Mechanik (Zahnräder) --- */
+        let l4_num = [0, 0];
+        let l4_dir = 'cw';
+        function l4_num_up(idx) {
+            sndClick();
+            l4_num[idx] = (l4_num[idx] + 1) % 10;
+            document.getElementById('g-num-'+idx).innerText = l4_num[idx];
+        }
+        function l4_toggle_dir() {
+            sndClick();
+            let btn = document.getElementById('g-dir-btn');
+            if(l4_dir === 'cw') {
+                l4_dir = 'ccw';
+                btn.className = 'dir-btn ccw';
+                btn.innerText = '↺ Gegen Uhrzeigersinn';
+            } else {
+                l4_dir = 'cw';
+                btn.className = 'dir-btn cw';
+                btn.innerText = '↻ Uhrzeigersinn';
+            }
+        }
+        function l4_check() {
+            let val = parseInt(l4_num.join(''));
+            if(val === 7 && l4_dir === 'cw') {
+                sndSuccess();
+                switchLevel('level-4', 'level-5');
+            } else {
+                sndError();
+                errText('fb-4', "Mechanik blockiert. Falsche Berechnung.");
+            }
+        }
+
+        /* --- LEVEL 5: 5-Stelliger Code --- */
+        let l5_code = [0,0,0,0,0];
+        const l5_target = "3,6,0,7,9"; 
+        
+        function l5_up(idx) {
+            l5_code[idx] = (l5_code[idx] + 1) % 10;
+            document.getElementById('d-'+idx).innerText = l5_code[idx];
+            sndClick();
+        }
+        function l5_check() {
+            if(l5_code.join(",") === l5_target) {
+                sndSuccess();
+                document.getElementById('final-coords').innerText = atob(SEC_FIN).replace(/\^/g,'°');
+                switchLevel('level-5', 'final-screen');
+            } else {
+                sndError();
+                errText('fb-5', "Falscher Code. Das Siegel widersteht.");
+            }
+        }
+    </script>
+</body>
+</html>
